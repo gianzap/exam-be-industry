@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest; // la richiesta che ha causato l
 import org.slf4j.Logger; // logger per scrivere nei log
 import org.slf4j.LoggerFactory; // crea il logger
 import org.springframework.dao.DataIntegrityViolationException; // violazione di un vincolo del database
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus; // codici HTTP
 import org.springframework.http.ResponseEntity; // risposta HTTP completa (codice + corpo)
 import org.springframework.http.converter.HttpMessageNotReadableException; // JSON malformato o mancante
@@ -87,5 +89,10 @@ public class GlobalExceptionHandler { // gestore globale degli errori
                 fieldErrors // errori per campo (o null)
         );
         return ResponseEntity.status(status).body(body); // risposta con codice e corpo
+    }
+
+    @ExceptionHandler({PropertyReferenceException.class, InvalidDataAccessApiUsageException.class}) // sort o ricerca su campi inesistenti
+    public ResponseEntity<ApiError> handleBadQuery(Exception ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Parametri di ordinamento o ricerca non validi", request, null); // 400
     }
 }
