@@ -68,8 +68,22 @@ La collection Postman verrà inserita nella cartella `postman/`.
 
 - [x] Setup progetto e configurazione
 - [x] Endpoint di prova `GET /hello`
-- [ ] Entity e repository
-- [ ] Autenticazione JWT e ruoli
+- [x] Entity e repository
+- [x] Autenticazione JWT e ruoli
 - [ ] Endpoint REST e query
 - [ ] Integrazioni esterne
 - [ ] Collection Postman
+
+## Sicurezza
+
+### Autenticazione e ruoli
+- Login con email e password: `POST /api/auth/login` restituisce un token JWT firmato (HMAC), con scadenza di 1 ora (`jwt.expiration-ms`).
+- Le richieste protette devono avere l'header `Authorization: Bearer <token>`.
+- Le password sono salvate come hash BCrypt, mai in chiaro.
+- Ruoli: `ADMIN`, `MANAGER`, `TECNICO`. In registrazione ogni utente è `TECNICO`: il ruolo non si sceglie via API. Solo un `ADMIN` può cambiarlo (`PATCH /api/users/{id}/role`).
+- A ogni richiesta il ruolo viene riletto dal database, quindi un cambio di ruolo o la cancellazione di un utente ha effetto immediato anche se il suo token non è ancora scaduto.
+
+### Logout
+L'autenticazione è stateless: il server non conserva sessioni, quindi non esiste un endpoint di logout.
+Il logout si fa lato client eliminando il token. Un token resta valido fino alla scadenza (1 ora), perciò la durata è breve.
+Una revoca immediata richiederebbe una blacklist dei token o un refresh token revocabile, non implementati in questa versione.
