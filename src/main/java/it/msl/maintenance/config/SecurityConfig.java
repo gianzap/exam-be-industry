@@ -6,6 +6,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder; // algoritmo BCrypt
+import org.springframework.security.crypto.password.PasswordEncoder; // interfaccia generica
 
 // classe di configurazione: i bean qui dentro vengono registrati nel contesto Spring
 @Configuration
@@ -28,5 +30,10 @@ public class SecurityConfig {
                 // per ora tutto è pubblico; le regole per ruolo e il filtro JWT arrivano dopo
                 .authorizeHttpRequests(h -> h.requestMatchers("/**").permitAll());
         return http.build();
+    }
+
+    @Bean // Spring crea un unico PasswordEncoder e lo rende disponibile a tutte le classi
+    public PasswordEncoder passwordEncoder() { // encoder usato per hashare e confrontare le password
+        return new BCryptPasswordEncoder(); // BCrypt: hash lento e con "salt" casuale, adatto alle password
     }
 }
