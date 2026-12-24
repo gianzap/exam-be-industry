@@ -120,6 +120,49 @@ public class WorkOrderService { // logica sugli ordini di lavoro
         workOrderRepository.delete(getEntity(id)); // cerca ed elimina (se ha interventi collegati il database risponde 409 tramite l'handler)
     }
 
+    @Transactional // transazione di scrittura
+    public WorkOrderResponse assign(UUID id, UUID technicianId) { // assegna un ordine a un tecnico
+        WorkOrder order = getEntity(id); // lo cerca (404 se non esiste)
+        if (order.getStatus() != WorkOrderStatus.APERTO && order.getStatus() != WorkOrderStatus.ASSEGNATO) { // si assegna solo prima dell'inizio lavori
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "L'ordine può essere assegnato solo se è aperto o assegnato"); // 409
+        }
+        User technician = userRepository.findById(technicianId) // cerca il tecnico
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tecnico non trovato")); // 404
+        if (technician.getRole() != Role.TECNICO) { // si assegna solo a utenti con ruolo TECNICO
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L'utente scelto non è un tecnico"); // 400
+        }
+        order.setAssignedTo(technician); // scrive l'assegnatario
+        order.setStatus(WorkOrderStatus.ASSEGNATO); // lo stato diventa ASSEGNATO
+        return WorkOrderResponse.from(workOrderRepository.save(order)); // salva e restituisce il DTO
+    }
+
+    @Transactional // transazione di scrittura
+    public WorkOrderResponse changeStatus(UUID id, WorkOrderStatus next, String email) { // cambia lo stato di un ordine
+        User me = getUser(email); // chi chiede il cambio
+        WorkOrder order = getEntity(id); // l'ordine (404 se non esiste)
+        assertCanView(order, me); // un tecnico estraneo all'ordine riceve 403
+        if (next == WorkOrderStatus.ASSEGNATO) { // ASSEGNATO si ottiene solo assegnando un tecnico
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Per assegnare un ordine usa l'endpoint di assegnazione"); // 400
+        }
+        if (!order.getStatus().canGoTo(next)) { // il passaggio deve rispettare il ciclo di vita
+            throw new ResponseStatusException(HttpStatus.CONFLICT, // 409
+                    "Passaggio di stato non valido: da " + order.getStatus() + " a " + next); // dice quale
+        }
+        if (me.getRole() == Role.TECNICO) { // ADMIN e MANAGER possono fare tutti i passaggi validi
+            boolean assignee = order.getAssignedTo() != null && order.getAssignedTo().getId().equals(me.getId()); // è il suo ordine?
+            boolean start = order.getStatus() == WorkOrderStatus.ASSEGNATO && next == WorkOrderStatus.IN_LAVORAZIONE; // inizio lavori
+            boolean finish = order.getStatus() == WorkOrderStatus.IN_LAVORAZIONE && next == WorkOrderStatus.COMPLETATO; // fine lavori
+            if (!assignee || !(start || finish)) { // il tecnico può solo iniziare e completare i propri ordini
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Non puoi eseguire questo cambio di stato"); // 403
+            }
+        }
+        order.setStatus(next); // scrive il nuovo stato
+        if (next == WorkOrderStatus.CHIUSO) { // alla chiusura registra la data
+            order.setClosedAt(LocalDateTime.now()); // data di chiusura
+        }
+        return WorkOrderResponse.from(workOrderRepository.save(order)); // salva e restituisce il DTO
+    }
+
     private void validateSpecific(WorkOrderRequest r) { // regole che dipendono dal tipo
         if (r.type() == WorkOrderType.PREVENTIVE && r.frequencyDays() == null) { // preventivo senza frequenza
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La frequenza in giorni è obbligatoria per i preventivi"); // 400

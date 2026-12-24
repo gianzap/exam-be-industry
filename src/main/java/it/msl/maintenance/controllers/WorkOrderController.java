@@ -1,6 +1,8 @@
 package it.msl.maintenance.controllers; // package dei controller
 
+import it.msl.maintenance.dtos.AssignRequest; // dati per assegnare
 import it.msl.maintenance.dtos.PageResponse; // risposta paginata
+import it.msl.maintenance.dtos.StatusUpdateRequest; // dati per cambiare stato
 import it.msl.maintenance.dtos.WorkOrderRequest; // dati in ingresso
 import it.msl.maintenance.dtos.WorkOrderResponse; // dati in uscita
 import it.msl.maintenance.enums.Priority; // priorità
@@ -57,6 +59,18 @@ public class WorkOrderController { // endpoint degli ordini di lavoro
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')") // solo ADMIN e MANAGER
     public WorkOrderResponse update(@PathVariable UUID id, @Valid @RequestBody WorkOrderRequest request) { // id e dati
         return workOrderService.update(id, request); // delega al service
+    }
+
+    @PatchMapping("/{id}/assign") // PATCH /api/work-orders/{id}/assign
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')") // solo ADMIN e MANAGER
+    public WorkOrderResponse assign(@PathVariable UUID id, @Valid @RequestBody AssignRequest request) { // id e tecnico
+        return workOrderService.assign(id, request.technicianId()); // delega al service
+    }
+
+    @PatchMapping("/{id}/status") // PATCH /api/work-orders/{id}/status
+    public WorkOrderResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody StatusUpdateRequest request, // id e nuovo stato
+                                          Authentication authentication) { // chi lo chiede
+        return workOrderService.changeStatus(id, request.status(), authentication.getName()); // i permessi per ruolo sono nel service
     }
 
     @DeleteMapping("/{id}") // DELETE /api/work-orders/{id}
