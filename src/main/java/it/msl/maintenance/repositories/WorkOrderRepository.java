@@ -5,4 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository; // CRUD pronto
 import java.util.UUID; // tipo della chiave
 
 public interface WorkOrderRepository extends JpaRepository<WorkOrder, UUID> { // un repository per tutta la gerarchia
+
+    boolean existsByAssetId(UUID assetId); // la macchina ha almeno un ordine di lavoro
 }
