@@ -27,6 +27,8 @@ public class Attachment { // foto o documento collegato a un ordine
 
     private String fileType; // tipo del file (es. "image/png"); "type" da solo è ambiguo in SQL
 
+    private String publicId; // identificativo del file su Cloudinary (serve per cancellarlo)
+
     @Column(nullable = false, updatable = false) // obbligatorio e non modificabile
     private LocalDateTime uploadedAt; // data di caricamento
 
@@ -51,6 +53,9 @@ public class Attachment { // foto o documento collegato a un ordine
 
     public String getFileType() { return fileType; } // legge il tipo di file
     public void setFileType(String fileType) { this.fileType = fileType; } // scrive il tipo di file
+
+    public String getPublicId() { return publicId; } // legge l'id su Cloudinary
+    public void setPublicId(String publicId) { this.publicId = publicId; } // scrive l'id su Cloudinary
 
     public LocalDateTime getUploadedAt() { return uploadedAt; } // legge la data di caricamento
 }

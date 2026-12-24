@@ -15,6 +15,10 @@ import org.springframework.web.HttpRequestMethodNotSupportedException; // metodo
 import org.springframework.web.bind.MethodArgumentNotValidException; // validazione @Valid fallita
 import org.springframework.web.bind.annotation.ExceptionHandler; // marca un metodo come gestore di un'eccezione
 import org.springframework.web.bind.annotation.RestControllerAdvice; // gestore globale per tutti i controller
+import org.springframework.web.HttpMediaTypeNotSupportedException; // Content-Type non ammesso
+import org.springframework.web.multipart.MultipartException; // richiesta non multipart o file illeggibile
+import org.springframework.web.multipart.MaxUploadSizeExceededException; // file oltre il limite di dimensione
+import org.springframework.web.multipart.support.MissingServletRequestPartException; // campo "file" mancante
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException; // parametro di tipo sbagliato (es. UUID non valido)
 import org.springframework.web.server.ResponseStatusException; // errore con codice HTTP lanciato dai service
 import org.springframework.web.servlet.resource.NoResourceFoundException; // URL inesistente
@@ -71,6 +75,26 @@ public class GlobalExceptionHandler { // gestore globale degli errori
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class) // metodo HTTP sbagliato per quell'URL
     public ResponseEntity<ApiError> handleMethod(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         return build(HttpStatus.METHOD_NOT_ALLOWED, "Metodo HTTP non supportato", request, null); // 405
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class) // file troppo grande
+    public ResponseEntity<ApiError> handleTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "File troppo grande: il limite è 5 MB", request, null); // 413
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class) // manca il campo "file" del form
+    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Parte della richiesta mancante: " + ex.getRequestPartName(), request, null); // 400
+    }
+
+    @ExceptionHandler(MultipartException.class) // la richiesta non è un multipart valido (es. manca il file)
+    public ResponseEntity<ApiError> handleMultipart(MultipartException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Richiesta multipart non valida: invia il campo \"file\"", request, null); // 400
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class) // Content-Type non supportato dall'endpoint
+    public ResponseEntity<ApiError> handleMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type non supportato", request, null); // 415
     }
 
     @ExceptionHandler(Exception.class) // rete di sicurezza: qualunque altra eccezione
