@@ -14,6 +14,8 @@ import org.springframework.data.jpa.domain.Specification; // filtro dinamico
 import org.springframework.http.HttpStatus; // codici HTTP
 import org.springframework.stereotype.Service; // bean service
 import org.springframework.transaction.annotation.Transactional; // transazioni
+import org.springframework.transaction.support.TransactionSynchronization; // callback legati alla transazione
+import org.springframework.transaction.support.TransactionSynchronizationManager; // registra le callback
 import org.springframework.web.server.ResponseStatusException; // errore HTTP
 
 import java.time.LocalDate; // data
@@ -27,8 +29,10 @@ public class WorkOrderService { // logica sugli ordini di lavoro
     private final WorkOrderRepository workOrderRepository; // accesso agli ordini
     private final AssetRepository assetRepository; // accesso alle macchine
     private final UserRepository userRepository; // accesso agli utenti
+    private final EmailService emailService; // invio email (Mailgun)
 
-    public WorkOrderService(WorkOrderRepository workOrderRepository, AssetRepository assetRepository, UserRepository userRepository) { // inietta i repository
+    public WorkOrderService(WorkOrderRepository workOrderRepository, AssetRepository assetRepository, UserRepository userRepository, EmailService emailService) { // inietta i repository e il servizio email
+        this.emailService = emailService; // salva il servizio email
         this.workOrderRepository = workOrderRepository; // salva il repository degli ordini
         this.assetRepository = assetRepository; // salva il repository delle macchine
         this.userRepository = userRepository; // salva il repository degli utenti
@@ -133,7 +137,18 @@ public class WorkOrderService { // logica sugli ordini di lavoro
         }
         order.setAssignedTo(technician); // scrive l'assegnatario
         order.setStatus(WorkOrderStatus.ASSEGNATO); // lo stato diventa ASSEGNATO
-        return WorkOrderResponse.from(workOrderRepository.save(order)); // salva e restituisce il DTO
+        WorkOrder saved = workOrderRepository.save(order); // salva l'ordine
+        String to = technician.getEmail(); // email del tecnico
+        String subject = "Nuovo ordine assegnato: " + saved.getTitle(); // oggetto
+        String body = "Ciao " + technician.getName() + ",\nti è stato assegnato l'ordine \"" + saved.getTitle() // testo
+                + "\" sulla macchina " + saved.getAsset().getName() + " (priorità " + saved.getPriority() + ")."; // dettagli
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() { // esegue dopo il commit
+            @Override
+            public void afterCommit() { // l'email parte solo se il salvataggio è riuscito
+                emailService.send(to, subject, body); // invia tramite Mailgun
+            }
+        });
+        return WorkOrderResponse.from(saved); // restituisce il DTO
     }
 
     @Transactional // transazione di scrittura
