@@ -135,6 +135,14 @@ Limite noto: la risposta 401 prodotta dal filtro di sicurezza ha solo lo status,
 
 - **Open-Meteo** (nessuna chiave richiesta): alla creazione di un ordine correttivo il server ricava le coordinate della città dello stabilimento (Geocoding API) e legge la temperatura attuale (Forecast API), salvandola in `ambientTemperature`. Le coordinate sono in cache, i timeout sono di 3 secondi e un errore del servizio non blocca la creazione (la temperatura resta vuota). Il dato alimenta la statistica `failures-by-temperature`.
 
+## GraphQL (sola lettura)
+
+`POST /graphql` (stesso token JWT, solo ADMIN e MANAGER) espone le query `assets(status, search)` e `workOrders(status, priority)`: il client sceglie i campi da ricevere. Esempio: `{ workOrders(status: "APERTO") { title priority assetCode } }`. Gli errori di autorizzazione GraphQL arrivano con HTTP 200 e il dettaglio nel campo `errors`. Lo schema è in `src/main/resources/graphql/schema.graphqls`.
+
+## Test automatici
+
+Test unitari su macchina a stati degli ordini e JWT: `./mvnw test` (il test `contextLoads` richiede il database raggiungibile).
+
 ## Sicurezza
 
 - Password salvate con hash BCrypt, mai in chiaro e mai restituite dalle API.
@@ -153,7 +161,7 @@ L'autenticazione è stateless, quindi non c'è un endpoint di logout: si elimina
 
 ## Collection Postman
 
-File: `postman/MSL-Maintenance.postman_collection.json` (103 richieste con test automatici, in 12 cartelle).
+File: `postman/MSL-Maintenance.postman_collection.json` (108 richieste con test automatici, in 13 cartelle).
 
 1. Importare il file in Postman.
 2. Avviare l'applicazione su un database vuoto, così il seed crea gli utenti demo.
@@ -164,6 +172,5 @@ Le richieste che dipendono da Mailgun (assegnazione) funzionano anche senza cred
 
 ## Sviluppi futuri
 
-- GraphQL per i report.
 - Test automatici di integrazione.
 - Blacklist dei token per il logout.

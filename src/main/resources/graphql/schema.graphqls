@@ -1,0 +1,26 @@
+# Schema GraphQL in sola lettura: chi chiama sceglie i campi che vuole ricevere
+type Query {
+    # elenco macchine, filtrabile per stato (es. "FERMA") e per testo nel nome/codice
+    assets(status: String, search: String): [AssetView!]!
+    # elenco ordini di lavoro, filtrabile per stato e priorità
+    workOrders(status: String, priority: String): [WorkOrderView!]!
+}
+
+# vista di una macchina
+type AssetView {
+    id: ID!
+    code: String!
+    name: String!
+    status: String!
+    area: String!
+}
+
+# vista di un ordine di lavoro
+type WorkOrderView {
+    id: ID!
+    title: String!
+    status: String!
+    priority: String!
+    assetCode: String!
+    assignedTo: String
+}
