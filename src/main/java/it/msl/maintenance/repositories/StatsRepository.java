@@ -4,6 +4,7 @@ import it.msl.maintenance.dtos.AssetFailuresRow; // riga guasti per macchina
 import it.msl.maintenance.dtos.AssetMttrRow; // riga MTTR per macchina
 import it.msl.maintenance.dtos.LowStockRow; // riga ricambi sotto scorta
 import it.msl.maintenance.dtos.TechnicianHoursRow; // riga ore per tecnico
+import it.msl.maintenance.dtos.TemperatureFailuresRow; // riga guasti per fascia di temperatura
 import it.msl.maintenance.entities.Intervention; // entity di riferimento del repository
 import org.springframework.data.jpa.repository.JpaRepository; // repository base
 import org.springframework.data.jpa.repository.Query; // query personalizzata
@@ -66,4 +67,19 @@ public interface StatsRepository extends JpaRepository<Intervention, UUID> { // 
             ORDER BY shortage DESC
             """, nativeQuery = true) // ricambi sotto scorta con consumo totale (LEFT JOIN + GROUP BY)
     List<LowStockRow> lowStock();
+
+    @Query(value = """
+            SELECT CASE WHEN c.ambient_temperature < 15 THEN '< 15'
+                        WHEN c.ambient_temperature < 25 THEN '15 - 25'
+                        WHEN c.ambient_temperature < 35 THEN '25 - 35'
+                        ELSE '>= 35' END AS "temperatureRange",
+                   COUNT(*) AS failures,
+                   CAST(AVG(c.downtime_minutes) AS double precision) AS "avgDowntimeMinutes"
+            FROM corrective_orders c
+            JOIN work_orders w ON w.id = c.id
+            WHERE c.ambient_temperature IS NOT NULL AND w.created_at >= :from AND w.created_at < :to
+            GROUP BY 1
+            ORDER BY MIN(c.ambient_temperature)
+            """, nativeQuery = true) // guasti per fascia di temperatura ambiente (CASE + GROUP BY + COUNT + AVG)
+    List<TemperatureFailuresRow> failuresByTemperature(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

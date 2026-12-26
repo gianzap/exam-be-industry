@@ -1,6 +1,6 @@
 {
   "info": {
-    "_postman_id": "ca404581-2108-4ef9-bded-3348206b981a",
+    "_postman_id": "5b0c6f0e-4d6a-4c55-9a3e-7f1d2c9a1e01",
     "name": "MSL Maintenance API",
     "description": "Collection completa del backend di gestione manutenzione (Spring Boot + PostgreSQL).\n\nPrerequisiti: applicazione avviata su {{baseUrl}} con database vuoto, cosi il seed crea gli utenti demo (admin@msl.demo, manager@msl.demo, tecnico1@msl.demo, tecnico2@msl.demo; password nella variabile demoPassword).\nI token si ottengono da soli (script di pre-request della collection).\nEseguire le cartelle in ordine (Collection Runner): le richieste salvano gli id nelle variabili della collection.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -2684,6 +2684,7 @@
                   "pm.test('Status 201', function () { pm.expect(pm.response.code === 201).to.be.true; });",
                   "const body = pm.response.json();",
                   "pm.test('Stato iniziale APERTO', function () { pm.expect(body.status).to.eql('APERTO'); });",
+                  "console.log('Temperatura ambiente (Open-Meteo):', body.ambientTemperature);",
                   "pm.collectionVariables.set('orderId', body.id);"
                 ]
               }
@@ -4901,6 +4902,48 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', function () { pm.expect(pm.response.code === 200).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guasti per fascia di temperatura (Open-Meteo)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stats/failures-by-temperature",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stats",
+                "failures-by-temperature"
+              ]
+            },
+            "description": "Usa la temperatura ambiente salvata nei correttivi (letta da Open-Meteo alla creazione). L'elenco e vuoto se nessun correttivo ha la temperatura.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.expect(pm.response.code === 200).to.be.true; });",
+                  "pm.test('Array di fasce', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
                 ]
               }
             }

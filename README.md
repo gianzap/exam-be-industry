@@ -15,7 +15,7 @@ Un'azienda con uno o più stabilimenti deve tenere traccia di guasti, manutenzio
 - Java 21, Spring Boot 4.1.2 (Web MVC, Data JPA, Security, Validation)
 - PostgreSQL, Hibernate con `ddl-auto=update`
 - Autenticazione JWT stateless (JJWT)
-- Cloudinary (upload di file), Mailgun (email)
+- Cloudinary (upload di file), Mailgun (email), Open-Meteo (meteo)
 
 ## Avvio rapido
 
@@ -97,7 +97,7 @@ Tutte le risposte sono JSON. Le liste sono paginate (`page`, `size`, `sort=campo
 | Interventi | `GET`, `POST /api/work-orders/{id}/interventions` |
 | Commenti | `GET`, `POST /api/work-orders/{id}/comments` |
 | Allegati | `GET`, `POST /api/work-orders/{id}/attachments` (multipart, campo `file`), `DELETE /api/attachments/{id}` |
-| Statistiche | `GET /api/stats/hours-by-technician`, `mttr-by-asset`, `top-failing-assets`, `low-stock` (solo ADMIN e MANAGER) |
+| Statistiche | `GET /api/stats/hours-by-technician`, `mttr-by-asset`, `top-failing-assets`, `failures-by-temperature`, `low-stock` (solo ADMIN e MANAGER) |
 
 ### Query con aggregazioni
 
@@ -106,6 +106,7 @@ Le statistiche usano query SQL native con JOIN, `GROUP BY`, `SUM`, `AVG` e `COUN
 - ore lavorate per tecnico in un periodo (`from`, `to`);
 - MTTR per macchina sugli ordini correttivi chiusi;
 - macchine con più guasti e minuti di fermo (`limit` da 1 a 100);
+- guasti per fascia di temperatura ambiente (<15, 15-25, 25-35, >=35 °C) con fermo medio, usando la temperatura salvata alla creazione del correttivo;
 - ricambi sotto scorta minima, con la quantità mancante.
 
 ### Gestione errori
@@ -132,6 +133,8 @@ Limite noto: la risposta 401 prodotta dal filtro di sicurezza ha solo lo status,
 - **Cloudinary**: foto profilo dell'utente (aggiornabile dopo la registrazione) e allegati degli ordini. Sono ammessi `image/png`, `image/jpeg`, `image/webp` e `application/pdf`, fino a 5 MB. Il tipo viene controllato dal server.
 - **Mailgun**: email al tecnico quando gli viene assegnato un ordine. L'invio avviene dopo il commit della transazione e un errore del provider non blocca l'assegnazione (viene solo registrato nel log).
 
+- **Open-Meteo** (nessuna chiave richiesta): alla creazione di un ordine correttivo il server ricava le coordinate della città dello stabilimento (Geocoding API) e legge la temperatura attuale (Forecast API), salvandola in `ambientTemperature`. Le coordinate sono in cache, i timeout sono di 3 secondi e un errore del servizio non blocca la creazione (la temperatura resta vuota). Il dato alimenta la statistica `failures-by-temperature`.
+
 ## Sicurezza
 
 - Password salvate con hash BCrypt, mai in chiaro e mai restituite dalle API.
@@ -150,7 +153,7 @@ L'autenticazione è stateless, quindi non c'è un endpoint di logout: si elimina
 
 ## Collection Postman
 
-File: `postman/MSL-Maintenance.postman_collection.json` (102 richieste con test automatici, in 12 cartelle).
+File: `postman/MSL-Maintenance.postman_collection.json` (103 richieste con test automatici, in 12 cartelle).
 
 1. Importare il file in Postman.
 2. Avviare l'applicazione su un database vuoto, così il seed crea gli utenti demo.
@@ -161,7 +164,6 @@ Le richieste che dipendono da Mailgun (assegnazione) funzionano anche senza cred
 
 ## Sviluppi futuri
 
-- Temperatura ambiente (Open-Meteo) salvata nei correttivi: il campo `ambientTemperature` esiste ma non è ancora valorizzato.
 - GraphQL per i report.
 - Test automatici di integrazione.
 - Blacklist dei token per il logout.

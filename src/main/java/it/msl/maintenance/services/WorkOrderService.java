@@ -30,9 +30,11 @@ public class WorkOrderService { // logica sugli ordini di lavoro
     private final AssetRepository assetRepository; // accesso alle macchine
     private final UserRepository userRepository; // accesso agli utenti
     private final EmailService emailService; // invio email (Mailgun)
+    private final WeatherService weatherService; // temperatura ambiente (Open-Meteo)
 
-    public WorkOrderService(WorkOrderRepository workOrderRepository, AssetRepository assetRepository, UserRepository userRepository, EmailService emailService) { // inietta i repository e il servizio email
+    public WorkOrderService(WorkOrderRepository workOrderRepository, AssetRepository assetRepository, UserRepository userRepository, EmailService emailService, WeatherService weatherService) { // inietta i repository e il servizio email
         this.emailService = emailService; // salva il servizio email
+        this.weatherService = weatherService; // salva il servizio meteo
         this.workOrderRepository = workOrderRepository; // salva il repository degli ordini
         this.assetRepository = assetRepository; // salva il repository delle macchine
         this.userRepository = userRepository; // salva il repository degli utenti
@@ -102,6 +104,10 @@ public class WorkOrderService { // logica sugli ordini di lavoro
         order.setCreatedBy(me); // il creatore è l'utente autenticato (non lo decide il client)
         order.setStatus(WorkOrderStatus.APERTO); // ogni ordine parte APERTO
         apply(order, request, asset); // copia i dati
+        if (order instanceof CorrectiveOrder corrective) { // solo i guasti hanno la temperatura ambiente
+            weatherService.currentTemperature(asset.getArea().getPlant().getCity()) // chiede il meteo della città dello stabilimento
+                    .ifPresent(corrective::setAmbientTemperature); // se disponibile la salva, altrimenti resta vuota
+        }
         return WorkOrderResponse.from(workOrderRepository.save(order)); // salva e restituisce il DTO
     }
 

@@ -3,7 +3,8 @@ package it.msl.maintenance.controllers; // package dei controller
 import it.msl.maintenance.dtos.AssetFailuresRow; // riga guasti
 import it.msl.maintenance.dtos.AssetMttrRow; // riga MTTR
 import it.msl.maintenance.dtos.LowStockRow; // riga ricambi
-import it.msl.maintenance.dtos.TechnicianHoursRow; // riga ore
+import it.msl.maintenance.dtos.TechnicianHoursRow; // riga ore per tecnico
+import it.msl.maintenance.dtos.TemperatureFailuresRow; // riga guasti per fascia di temperatura
 import it.msl.maintenance.repositories.StatsRepository; // query di report
 import org.springframework.format.annotation.DateTimeFormat; // formato delle date nei parametri
 import org.springframework.http.HttpStatus; // codici HTTP
@@ -52,6 +53,13 @@ public class StatsController { // endpoint di aggregazione
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit deve essere tra 1 e 100"); // 400
         }
         return stats.topFailingAssets(start(from, to), end(to), limit); // macchine con più guasti
+    }
+
+    @GetMapping("/failures-by-temperature") // GET /api/stats/failures-by-temperature?from=2026-01-01&to=2026-12-31
+    public List<TemperatureFailuresRow> failuresByTemperature(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, // inizio periodo
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) { // fine periodo
+        return stats.failuresByTemperature(start(from, to), end(to)); // guasti per fascia di temperatura ambiente (dato Open-Meteo)
     }
 
     @GetMapping("/low-stock") // GET /api/stats/low-stock
