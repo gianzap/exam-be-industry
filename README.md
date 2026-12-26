@@ -71,6 +71,63 @@ Altre entità: `User`, `Plant`, `Area`, `Intervention`, `SparePart`, `PartUsage`
 
 Gli id sono UUID. Ciclo di vita di un ordine: `APERTO → ASSEGNATO → IN_LAVORAZIONE → COMPLETATO → CHIUSO` (da `COMPLETATO` si può tornare in lavorazione; `CHIUSO` è definitivo).
 
+### Diagramma ER
+
+```mermaid
+erDiagram
+    PLANT ||--o{ AREA : contiene
+    AREA ||--o{ ASSET : ospita
+    ASSET ||--o| PLC_ASSET : "è un"
+    ASSET ||--o| ROBOT_ASSET : "è un"
+    ASSET ||--o| DRIVE_ASSET : "è un"
+    ASSET ||--o{ WORK_ORDER : "ha ordini"
+    WORK_ORDER ||--o| CORRECTIVE_ORDER : "è un"
+    WORK_ORDER ||--o| PREVENTIVE_ORDER : "è un"
+    WORK_ORDER ||--o| IMPROVEMENT_ORDER : "è un"
+    USER ||--o{ WORK_ORDER : "crea (createdBy)"
+    USER |o--o{ WORK_ORDER : "è assegnato (assignedTo)"
+    WORK_ORDER ||--o{ INTERVENTION : richiede
+    USER ||--o{ INTERVENTION : "esegue (technician)"
+    INTERVENTION ||--o{ PART_USAGE : usa
+    SPARE_PART ||--o{ PART_USAGE : "è usato in"
+    WORK_ORDER ||--o{ COMMENT : "ha commenti"
+    USER ||--o{ COMMENT : scrive
+    WORK_ORDER ||--o{ ATTACHMENT : "ha allegati"
+    USER ||--o{ ATTACHMENT : carica
+```
+
+Le righe "è un" indicano l'ereditarietà `JOINED`: la tabella del sottotipo ha come chiave primaria quella della tabella comune.
+
+### Stati di un ordine
+
+```mermaid
+stateDiagram-v2
+    [*] --> APERTO
+    APERTO --> ASSEGNATO: assegna tecnico
+    ASSEGNATO --> IN_LAVORAZIONE: inizio lavoro
+    IN_LAVORAZIONE --> COMPLETATO: fine lavoro
+    COMPLETATO --> IN_LAVORAZIONE: rimandato indietro
+    COMPLETATO --> CHIUSO: verifica del manager
+    CHIUSO --> [*]
+```
+
+### Autenticazione JWT
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as AuthController
+    participant F as JwtAuthFilter
+    participant S as Controller + @PreAuthorize
+    C->>A: POST /api/auth/login (email, password)
+    A-->>C: token JWT firmato (email e ruolo)
+    C->>F: richiesta con Authorization: Bearer token
+    F->>F: verifica firma e scadenza
+    F->>S: utente autenticato con il suo ruolo
+    S-->>C: 200 se il ruolo basta, 403 altrimenti
+    Note over F,C: senza token valido risponde 401
+```
+
 ## Ruoli e permessi
 
 | Ruolo | Cosa può fare |
